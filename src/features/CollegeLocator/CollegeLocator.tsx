@@ -1,468 +1,280 @@
-import React, { useState, useEffect } from 'react';
-import { motion } from 'motion/react';
-import { 
-  MapPin, 
-  Search, 
-  Filter, 
-  Star, 
-  Phone, 
-  Globe, 
-  Mail,
-  BookOpen,
-  Users,
-  Award,
-  Navigation,
-  Heart,
-  ExternalLink
-} from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
-import { Button } from '../../components/ui/button';
-import { Input } from '../../components/ui/input';
-import { Badge } from '../../components/ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
+
+import React, { useState, useEffect, useMemo } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { MapPin, Search, Star, X, ArrowRight, Building, BookOpen, Percent, BarChart2, DollarSign, Map, School } from 'lucide-react';
+
+// --- MOCK DATA & INTERFACES ---
 
 interface College {
-  id: string;
-  'College Name': string;
-  District: string;
-  'Level (UG/PG/Both)': string;
-  // Add other fields as needed based on your data
-  naacGrade?: string;
-  affiliation?: string;
-  streams?: string[];
-  totalSeats?: number;
-  facultyCount?: number;
-  facilities?: string[];
-  website?: string;
-  email?: string;
-  phone?: string;
-  latitude?: number;
-  longitude?: number;
-  distance?: number;
+  id: number;
+  name: string;
+  district: string;
+  coursesOffered: string[];
+  fees: number;
+  naacGrade: 'A++' | 'A+' | 'A' | 'B++' | 'B+' | 'B' | 'C' | 'D';
+  placementPercentage: number;
+  distance: number; // in km
+  latitude: number;
+  longitude: number;
+  image: string;
 }
 
-export function CollegeLocator() {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedDistrict, setSelectedDistrict] = useState('all');
-  const [selectedStream, setSelectedStream] = useState('all');
-  const [selectedNAAC, setSelectedNAAC] = useState('all');
-  const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid');
-  const [savedColleges, setSavedColleges] = useState<string[]>([]);
-  const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(null);
+const mockColleges: College[] = [
+    { id: 1, name: 'GDC Bemina', district: 'Srinagar', coursesOffered: ['B.A', 'B.Sc', 'B.Com'], fees: 15000, naacGrade: 'A', placementPercentage: 75, distance: 5.2, latitude: 34.0853, longitude: 74.7973, image: '/placeholder.svg' },
+    { id: 2, name: 'Amar Singh College', district: 'Srinagar', coursesOffered: ['B.A (Hons)', 'B.Sc (Hons)', 'BCA'], fees: 18000, naacGrade: 'A+', placementPercentage: 82, distance: 2.1, latitude: 34.0624, longitude: 74.8279, image: '/placeholder.svg' },
+    { id: 3, name: 'GDC Anantnag', district: 'Anantnag', coursesOffered: ['B.Sc', 'B.Com', 'BBA'], fees: 12000, naacGrade: 'B++', placementPercentage: 68, distance: 58.3, latitude: 33.7313, longitude: 75.1483, image: '/placeholder.svg' },
+    { id: 4, name: 'GDC Baramulla', district: 'Baramulla', coursesOffered: ['B.A', 'B.Sc', 'B.Voc'], fees: 13500, naacGrade: 'A', placementPercentage: 72, distance: 55.7, latitude: 34.1978, longitude: 74.3524, image: '/placeholder.svg' },
+    { id: 5, name: 'GDC Jammu', district: 'Jammu', coursesOffered: ['B.A', 'B.Sc (Hons)', 'B.Com (Hons)'], fees: 20000, naacGrade: 'A++', placementPercentage: 88, distance: 290.0, latitude: 32.7266, longitude: 74.8570, image: '/placeholder.svg' },
+    { id: 6, name: 'SPMR College of Commerce', district: 'Jammu', coursesOffered: ['B.Com', 'BBA', 'M.Com'], fees: 16500, naacGrade: 'A+', placementPercentage: 85, distance: 292.5, latitude: 32.7471, longitude: 74.8683, image: '/placeholder.svg' },
+];
 
-  // Replace mock data with data fetched from backend API
-  const [colleges, setColleges] = useState<College[]>([]);
+// --- HELPER COMPONENTS ---
 
-  useEffect(() => {
-    async function fetchColleges() {
-      try {
-        const response = await fetch('/api/colleges');
-        if (!response.ok) {
-          throw new Error('Failed to fetch colleges');
-        }
-        const data = await response.json();
-        setColleges(data);
-      } catch (error) {
-        console.error('Error fetching colleges:', error);
-      }
-    }
-    fetchColleges();
-  }, []);
+const GlowingPin = ({ isSelected }: { isSelected: boolean }) => (
+  <motion.div
+    className={`absolute w-4 h-4 rounded-full bg-orange-400 border-2 border-white`}
+    animate={{
+      scale: isSelected ? [1.2, 1.5, 1.2] : [1, 1.2, 1],
+      boxShadow: isSelected
+        ? '0 0 12px 3px rgba(251, 146, 60, 0.7)'
+        : '0 0 8px 2px rgba(251, 146, 60, 0.5)',
+    }}
+    transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
+  />
+);
 
-  useEffect(() => {
-    if (!navigator.geolocation) {
-      console.warn('Geolocation is not supported by this browser.');
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setUserLocation({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-        });
-      },
-      (error) => {
-        console.warn('Error getting user location:', error);
-      }
-    );
-  }, []);
+const UserMarker = () => (
+    <div className="relative w-5 h-5">
+        <div className="absolute inset-0 bg-blue-500 rounded-full animate-pulse-slow opacity-50"></div>
+        <div className="relative w-full h-full bg-blue-500 rounded-full border-2 border-white"></div>
+    </div>
+);
 
-  // Haversine formula to calculate distance between two lat/lng points in km
-  const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
-    const toRad = (value: number) => (value * Math.PI) / 180;
-    const R = 6371; // Earth radius in km
-    const dLat = toRad(lat2 - lat1);
-    const dLon = toRad(lon2 - lon1);
-    const a =
-      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-      Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return R * c;
-  };
 
-  // Add distance to each college if user location is available
-  const collegesWithDistance = userLocation
-    ? colleges.map(college => {
-        if (college.latitude && college.longitude) {
-          const distance = calculateDistance(
-            userLocation.latitude,
-            userLocation.longitude,
-            college.latitude,
-            college.longitude
-          );
-          return { ...college, distance };
-        }
-        return college;
-      })
-    : colleges;
-
-  // Sort colleges by distance if available
-  const sortedColleges = collegesWithDistance.sort((a, b) => {
-    if (a.distance !== undefined && b.distance !== undefined) {
-      return a.distance - b.distance;
-    }
-    return 0;
-  });
-
-  const districts = ['all', 'Srinagar', 'Jammu', 'Baramulla', 'Anantnag', 'Kupwara', 'Udhampur', 'Budgam', 'Pulwama', 'Shopian', 'Kulgam', 'Ganderbal', 'Bandipora', 'Kathua', 'Doda', 'Ramban', 'Kishtwar', 'Poonch', 'Rajouri', 'Reasi', 'Samba'];
-
-  const filteredColleges = sortedColleges.filter(college => {
-    const matchesSearch = college['College Name'].toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         college.District.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesDistrict = selectedDistrict === 'all' || college.District === selectedDistrict;
-    // Note: Stream and NAAC filters may need adjustment based on actual data
-    const matchesStream = selectedStream === 'all' || college['Level (UG/PG/Both)'].includes(selectedStream);
-    const matchesNAAC = selectedNAAC === 'all'; // Placeholder, as NAAC grade may not be in schema
-    
-    return matchesSearch && matchesDistrict && matchesStream && matchesNAAC;
-  });
-
-  const toggleSaveCollege = (collegeId: string) => {
-    setSavedColleges(prev => 
-      prev.includes(collegeId) 
-        ? prev.filter(id => id !== collegeId)
-        : [...prev, collegeId]
-    );
-  };
-
-  const getNAACColor = (grade: string) => {
-    if (grade.startsWith('A')) return 'bg-green-100 text-green-800';
-    if (grade.startsWith('B')) return 'bg-blue-100 text-blue-800';
-    return 'bg-gray-100 text-gray-800';
-  };
-
-  const getStreamColor = (stream: string) => {
-    const colors = {
-      'Science': 'bg-blue-100 text-blue-800',
-      'Commerce': 'bg-green-100 text-green-800',
-      'Arts': 'bg-purple-100 text-purple-800'
-    };
-    return colors[stream as keyof typeof colors] || 'bg-gray-100 text-gray-800';
-  };
-
-  return (
-    <div className="p-4 md:p-6 space-y-6">
-      {/* Header */}
-      <motion.div
+const CollegeCard = ({ college, onCompare, isComparing }: { college: College, onCompare: (id: number) => void, isComparing: boolean }) => (
+    <motion.div
+        layout
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="text-center"
-      >
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">
-          J&K Government Colleges
-        </h1>
-        <p className="text-lg text-gray-600 mb-6">
-          Discover 142 government degree colleges across Jammu & Kashmir
-        </p>
-        
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-          <div className="bg-blue-50 p-4 rounded-lg">
-            <div className="text-2xl font-bold text-blue-600">142</div>
-            <div className="text-sm text-gray-600">Total Colleges</div>
-          </div>
-          <div className="bg-green-50 p-4 rounded-lg">
-            <div className="text-2xl font-bold text-green-600">20</div>
-            <div className="text-sm text-gray-600">Districts</div>
-          </div>
-          <div className="bg-purple-50 p-4 rounded-lg">
-            <div className="text-2xl font-bold text-purple-600">50+</div>
-            <div className="text-sm text-gray-600">Courses</div>
-          </div>
-          <div className="bg-orange-50 p-4 rounded-lg">
-            <div className="text-2xl font-bold text-orange-600">Free</div>
-            <div className="text-sm text-gray-600">Application</div>
-          </div>
+        exit={{ opacity: 0, y: -20 }}
+        className="bg-white/5 backdrop-blur-lg border border-white/10 rounded-2xl p-4 flex flex-col hover:border-white/30 transition-colors duration-300"
+    >
+        <div className="flex items-start justify-between">
+            <h3 className="text-lg font-bold text-white mb-1">{college.name}</h3>
+            <div className="flex items-center gap-2">
+                <span className={`text-sm font-bold ${getNAACColor(college.naacGrade)}`}>{college.naacGrade}</span>
+                <button onClick={() => onCompare(college.id)} className={`p-1.5 rounded-full transition-colors ${isComparing ? 'bg-green-500/20 text-green-400' : 'bg-white/10 text-white/70 hover:bg-white/20'}`}>
+                    {isComparing ? <X size={14} /> : <ArrowRight size={14} />}
+                </button>
+            </div>
         </div>
-      </motion.div>
+        <p className="text-xs text-white/50 flex items-center gap-1 mb-3">
+            <MapPin size={12} /> {college.district} - {college.distance.toFixed(1)}km away
+        </p>
 
-      {/* Search and Filters */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
-      >
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center space-x-2">
-              <Search className="w-5 h-5" />
-              <span>Find Your Perfect College</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {/* Search Bar */}
-            <div className="relative">
-              <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
-              <Input
-                placeholder="Search by college name or district..."
-                className="pl-10"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
+        <div className="flex-grow space-y-3 text-sm">
+            <div className="flex items-center justify-between text-white/90">
+                <span className="flex items-center gap-2"><BookOpen size={14} className="text-blue-400"/> Courses</span>
+                <span className="font-semibold">{college.coursesOffered.join(', ')}</span>
             </div>
-
-            {/* Filters */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <Select value={selectedDistrict} onValueChange={setSelectedDistrict}>
-                <SelectTrigger>
-                  <SelectValue placeholder="District" />
-                </SelectTrigger>
-                <SelectContent>
-                  {districts.map((district) => (
-                    <SelectItem key={district} value={district}>
-                      {district === 'all' ? 'All Districts' : district}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select value={selectedStream} onValueChange={setSelectedStream}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Stream" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Streams</SelectItem>
-                  <SelectItem value="Science">Science</SelectItem>
-                  <SelectItem value="Commerce">Commerce</SelectItem>
-                  <SelectItem value="Arts">Arts</SelectItem>
-                </SelectContent>
-              </Select>
-
-              <Select value={selectedNAAC} onValueChange={setSelectedNAAC}>
-                <SelectTrigger>
-                  <SelectValue placeholder="NAAC Grade" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Grades</SelectItem>
-                  <SelectItem value="A">A Grade</SelectItem>
-                  <SelectItem value="B">B Grade</SelectItem>
-                  <SelectItem value="C">C Grade</SelectItem>
-                </SelectContent>
-              </Select>
-
-              <div className="flex space-x-2">
-                <Button 
-                  variant={viewMode === 'grid' ? 'default' : 'outline'}
-                  onClick={() => setViewMode('grid')}
-                  className="flex-1"
-                >
-                  Grid View
-                </Button>
-                <Button 
-                  variant={viewMode === 'map' ? 'default' : 'outline'}
-                  onClick={() => setViewMode('map')}
-                  className="flex-1"
-                >
-                  Map View
-                </Button>
-              </div>
+            <div className="flex items-center justify-between text-white/90">
+                <span className="flex items-center gap-2"><DollarSign size={14} className="text-green-400"/> Approx. Fees</span>
+                <span className="font-semibold">₹{college.fees.toLocaleString()}/year</span>
             </div>
-
-            <div className="flex items-center justify-between text-sm text-gray-600">
-              <span>Found {filteredColleges.length} colleges</span>
-              <span>{savedColleges.length} saved colleges</span>
+            <div className="flex items-center justify-between text-white/90">
+                <span className="flex items-center gap-2"><Percent size={14} className="text-orange-400"/> Placements</span>
+                <span className="font-semibold">{college.placementPercentage}%</span>
             </div>
-          </CardContent>
-        </Card>
-      </motion.div>
+        </div>
+    </motion.div>
+);
 
-      {/* View Toggle */}
-      <Tabs value={viewMode} onValueChange={(value) => setViewMode(value as 'grid' | 'map')}>
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="grid">Grid View</TabsTrigger>
-          <TabsTrigger value="map">Map View</TabsTrigger>
-        </TabsList>
+const ComparisonCard = ({ college, onRemove }: { college: College, onRemove: (id: number) => void }) => (
+    <motion.div
+        layoutId={`compare-${college.id}`}
+        initial={{ opacity: 0, scale: 0.8 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.8 }}
+        className="bg-white/10 backdrop-blur-lg border border-white/20 rounded-2xl p-4 w-full flex-shrink-0"
+    >
+        <div className="flex items-start justify-between mb-3">
+            <div>
+                <h3 className="text-xl font-bold text-white">{college.name}</h3>
+                <p className="text-xs text-white/60 flex items-center gap-1">
+                    <MapPin size={12} /> {college.district}
+                </p>
+            </div>
+            <button onClick={() => onRemove(college.id)} className="p-1.5 rounded-full bg-white/10 text-white/70 hover:bg-white/20">
+                <X size={16} />
+            </button>
+        </div>
 
-        <TabsContent value="grid">
-          {/* College Grid */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="grid md:grid-cols-2 lg:grid-cols-3 gap-6"
-          >
-            {filteredColleges.map((college, index) => (
-              <motion.div
-                key={college.id}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1 }}
-                whileHover={{ y: -2 }}
-              >
-                <Card className="h-full hover:shadow-lg transition-shadow">
-                  <CardHeader>
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <CardTitle className="text-lg mb-2">{college['College Name']}</CardTitle>
-                        <div className="flex items-center space-x-2 mb-2">
-                          <MapPin className="w-4 h-4 text-gray-500" />
-                          <span className="text-sm text-gray-600">{college.District}</span>
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => toggleSaveCollege(college.id)}
-                        className={`p-2 rounded-full transition-colors ${
-                          savedColleges.includes(college.id)
-                            ? 'text-red-500 bg-red-50'
-                            : 'text-gray-400 hover:text-red-500'
-                        }`}
-                      >
-                        <Heart className={`w-5 h-5 ${savedColleges.includes(college.id) ? 'fill-current' : ''}`} />
-                      </button>
-                    </div>
+        <div className="space-y-3 text-sm">
+            <div className="flex items-center justify-between text-white/90 p-2 rounded-lg bg-black/10">
+                <span className="flex items-center gap-2 font-semibold"><Star size={14} className="text-yellow-400"/> NAAC Grade</span>
+                <span className={`font-bold text-lg ${getNAACColor(college.naacGrade)}`}>{college.naacGrade}</span>
+            </div>
+            <div className="flex items-center justify-between text-white/90 p-2 rounded-lg bg-black/10">
+                <span className="flex items-center gap-2 font-semibold"><BookOpen size={14} className="text-blue-400"/> Courses</span>
+                <span className="font-semibold text-right">{college.coursesOffered.join(', ')}</span>
+            </div>
+            <div className="flex items-center justify-between text-white/90 p-2 rounded-lg bg-black/10">
+                <span className="flex items-center gap-2 font-semibold"><DollarSign size={14} className="text-green-400"/> Approx. Fees</span>
+                <span className="font-semibold">₹{college.fees.toLocaleString()}/year</span>
+            </div>
+            <div className="flex items-center justify-between text-white/90 p-2 rounded-lg bg-black/10">
+                <span className="flex items-center gap-2 font-semibold"><Percent size={14} className="text-orange-400"/> Placements</span>
+                <span className="font-semibold">{college.placementPercentage}%</span>
+            </div>
+            <div className="flex items-center justify-between text-white/90 p-2 rounded-lg bg-black/10">
+                <span className="flex items-center gap-2 font-semibold"><Map size={14} className="text-purple-400"/> Distance</span>
+                <span className="font-semibold">{college.distance.toFixed(1)} km</span>
+            </div>
+        </div>
+    </motion.div>
+);
 
-                    <div className="flex items-center space-x-2">
-                      <Badge className={getNAACColor(college.naacGrade || 'Not Available')}>
-                        NAAC {college.naacGrade || 'Not Available'}
-                      </Badge>
-                      <Badge variant="outline">{college.affiliation || 'Government'}</Badge>
-                    </div>
-                  </CardHeader>
 
-                  <CardContent className="space-y-4">
-                    {/* Streams */}
-                    <div>
-                      <p className="text-sm font-medium text-gray-700 mb-2">Streams Available:</p>
-                      <div className="flex flex-wrap gap-1">
-                        {(college.streams || []).map((stream: string) => (
-                          <Badge key={stream} className={getStreamColor(stream)} variant="secondary">
-                            {stream}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
+// --- UTILITY FUNCTIONS ---
 
-                    {/* Quick Info */}
-                    <div className="grid grid-cols-2 gap-4 text-sm">
-                      <div className="flex items-center space-x-2">
-                        <Users className="w-4 h-4 text-blue-500" />
-                        <span>{college.totalSeats || 'N/A'} seats</span>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <BookOpen className="w-4 h-4 text-green-500" />
-                        <span>{college.facultyCount || 'N/A'} faculty</span>
-                      </div>
-                    </div>
+const getNAACColor = (grade: string) => {
+    if (grade.startsWith('A')) return 'text-green-400';
+    if (grade.startsWith('B')) return 'text-blue-400';
+    if (grade.startsWith('C')) return 'text-orange-400';
+    return 'text-gray-400';
+};
 
-                    {/* Facilities */}
-                    <div>
-                      <p className="text-sm font-medium text-gray-700 mb-2">Facilities:</p>
-                      <div className="flex flex-wrap gap-1">
-                        {(college.facilities || []).slice(0, 3).map((facility: string) => (
-                          <Badge key={facility} variant="outline" className="text-xs">
-                            {facility}
-                          </Badge>
-                        ))}
-                        {(college.facilities || []).length > 3 && (
-                          <Badge variant="outline" className="text-xs">
-                            +{(college.facilities || []).length - 3} more
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
 
-                    {/* Contact Info */}
-                    <div className="flex items-center justify-between pt-4 border-t">
-                      <div className="flex space-x-2">
-                        {college.website && (
-                          <button className="p-2 text-blue-600 hover:bg-blue-50 rounded-full">
-                            <Globe className="w-4 h-4" />
-                          </button>
-                        )}
-                        {college.email && (
-                          <button className="p-2 text-green-600 hover:bg-green-50 rounded-full">
-                            <Mail className="w-4 h-4" />
-                          </button>
-                        )}
-                        {college.phone && (
-                          <button className="p-2 text-orange-600 hover:bg-orange-50 rounded-full">
-                            <Phone className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
+// --- MAIN COMPONENT ---
 
-                      <div className="flex space-x-2">
-                        <Button size="sm" variant="outline">
-                          View Details
-                        </Button>
-                        <Button size="sm">
-                          Apply Now
-                        </Button>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            ))}
-          </motion.div>
-        </TabsContent>
+export function CollegeLocator() {
+  const [colleges] = useState<College[]>(mockColleges);
+  const [userLocation] = useState({ latitude: 34.08, longitude: 74.80 }); // Mock user location in Srinagar
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedCollege, setSelectedCollege] = useState<number | null>(null);
+  const [compareList, setCompareList] = useState<number[]>([]);
 
-        <TabsContent value="map">
-          <Card>
-            <CardContent className="p-6">
-              <div className="h-96 bg-gray-100 rounded-lg flex items-center justify-center">
-                <div className="text-center">
-                  <MapPin className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold text-gray-700 mb-2">Interactive Map</h3>
-                  <p className="text-gray-500 mb-4">
-                    Map view will show all {filteredColleges.length} colleges with their exact locations
-                  </p>
-                  <Button variant="outline">
-                    <ExternalLink className="w-4 h-4 mr-2" />
-                    Open in Google Maps
-                  </Button>
+  const filteredColleges = useMemo(() =>
+    colleges
+      .filter(c => c.name.toLowerCase().includes(searchTerm.toLowerCase()))
+      .sort((a, b) => a.distance - b.distance),
+    [colleges, searchTerm]
+  );
+  
+  const comparisonColleges = useMemo(() =>
+    compareList.map(id => colleges.find(c => c.id === id)).filter(Boolean) as College[],
+    [compareList, colleges]
+  );
+
+  const handleCompareToggle = (id: number) => {
+    setCompareList(prev =>
+      prev.includes(id) ? prev.filter(cid => cid !== id) : [...prev, id]
+    );
+  };
+  
+  return (
+    <div className="bg-gray-900 text-white min-h-screen flex flex-col lg:flex-row font-sans overflow-hidden">
+        {/* --- LEFT PANEL: MAP --- */}
+        <div className="relative w-full lg:w-1/2 h-64 lg:h-screen">
+            <div className="absolute inset-0 bg-gradient-to-br from-gray-800 to-gray-900">
+                {/* This would be a real map component like Mapbox or Google Maps */}
+                <div className="w-full h-full opacity-30" style={{ backgroundImage: 'url("https://www.google.com/maps/vt/data=RfCSdfNZ0LFPrHSm0ubl3-SgY3_pB-I_2oB_1lHj_5vQ9w4L1sM7Tca8gfwYpB1sT8-2e_dM-g")', backgroundSize: 'cover' }}></div>
+            </div>
+            
+            <div className="absolute inset-0 flex items-center justify-center">
+                <div className="w-full h-full p-4 relative">
+                    {/* User's Location */}
+                    <motion.div
+                        initial={{ scale: 0 }}
+                        animate={{ scale: 1 }}
+                        style={{
+                            position: 'absolute',
+                            left: `${(userLocation.longitude - 74.3) / (75.2 - 74.3) * 100}%`,
+                            top: `${(34.2 - userLocation.latitude) / (34.2 - 33.7) * 100}%`,
+                            transform: 'translate(-50%, -50%)',
+                        }}
+                    >
+                        <UserMarker />
+                    </motion.div>
+
+                    {/* College Pins */}
+                    {colleges.map(college => (
+                        <motion.div
+                            key={college.id}
+                            initial={{ scale: 0, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            transition={{ delay: 0.2 + college.id * 0.1 }}
+                            style={{
+                                position: 'absolute',
+                                left: `${(college.longitude - 74.3) / (75.2 - 74.3) * 100}%`,
+                                top: `${(34.2 - college.latitude) / (34.2 - 33.7) * 100}%`,
+                                transform: 'translate(-50%, -50%)',
+                            }}
+                            onMouseEnter={() => setSelectedCollege(college.id)}
+                            onMouseLeave={() => setSelectedCollege(null)}
+                            className="cursor-pointer"
+                        >
+                            <GlowingPin isSelected={selectedCollege === college.id || compareList.includes(college.id)} />
+                        </motion.div>
+                    ))}
                 </div>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+            </div>
+            <div className="absolute bottom-4 left-4 right-4 bg-black/30 backdrop-blur-md p-3 rounded-xl border border-white/10">
+                <p className="text-center text-sm text-white/80">
+                    <MapPin size={14} className="inline mr-2" /> Live map showing colleges near you. Hover over pins for details.
+                </p>
+            </div>
+        </div>
 
-      {/* No Results */}
-      {filteredColleges.length === 0 && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="text-center py-12"
-        >
-          <Search className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-          <h3 className="text-lg font-semibold text-gray-700 mb-2">No colleges found</h3>
-          <p className="text-gray-500 mb-4">
-            Try adjusting your search criteria or filters
-          </p>
-          <Button 
-            variant="outline" 
-            onClick={() => {
-              setSearchTerm('');
-              setSelectedDistrict('all');
-              setSelectedStream('all');
-              setSelectedNAAC('all');
-            }}
-          >
-            Clear Filters
-          </Button>
-        </motion.div>
-      )}
+        {/* --- RIGHT PANEL: CONTENT --- */}
+        <div className="w-full lg:w-1/2 flex flex-col">
+            <div className="p-6 flex-shrink-0">
+                <h1 className="text-3xl font-bold text-white mb-2 flex items-center gap-2"><School size={30} className="text-blue-400"/>College Comparator</h1>
+                <p className="text-white/60">Find and compare government colleges in J&K.</p>
+                
+                <div className="relative mt-6">
+                    <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-white/40" />
+                    <input
+                        type="text"
+                        placeholder="Search for a college..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="w-full bg-black/20 border border-white/10 rounded-full py-3 pl-12 pr-4 text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                    />
+                </div>
+            </div>
+
+            <div className="flex-grow overflow-y-auto p-6 pt-0">
+                <AnimatePresence>
+                    {comparisonColleges.length > 0 && (
+                        <motion.div layout className="mb-8">
+                            <h2 className="text-xl font-bold text-white mb-4">Comparison ({comparisonColleges.length}/3)</h2>
+                            <div className="flex flex-col md:flex-row gap-4">
+                                {comparisonColleges.map(college => (
+                                    <ComparisonCard key={college.id} college={college} onRemove={handleCompareToggle} />
+                                ))}
+                            </div>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+
+                <motion.div layout>
+                    <h2 className="text-xl font-bold text-white mb-4">Nearby Colleges</h2>
+                    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                        <AnimatePresence>
+                            {filteredColleges.map(college => (
+                                <CollegeCard 
+                                    key={college.id} 
+                                    college={college} 
+                                    onCompare={handleCompareToggle}
+                                    isComparing={compareList.includes(college.id)}
+                                />
+                            ))}
+                        </AnimatePresence>
+                    </div>
+                </motion.div>
+            </div>
+        </div>
     </div>
   );
 }

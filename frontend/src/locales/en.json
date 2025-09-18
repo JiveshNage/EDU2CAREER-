@@ -28,7 +28,8 @@
     "skillGapCourses": "Skill Gap Courses",
     "gamification": "Achievements",
     "collegeComparison": "Compare Colleges",
-    "logout": "Logout"
+    "logout": "Logout",
+    "back": "Back"
   },
   "auth": {
     "signIn": "Sign In",

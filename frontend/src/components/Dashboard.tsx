@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { motion } from 'motion/react';
+import React from 'react';
+import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { 
   GraduationCap, 
@@ -13,7 +13,9 @@ import {
   BookOpen,
   Calendar,
   ChevronRight,
-  Star
+  Star,
+  Network,
+  User as UserIcon
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
@@ -27,11 +29,6 @@ interface DashboardProps {
 
 export function Dashboard({ quizResults }: DashboardProps) {
   const { user } = useAuth();
-  const [notifications, setNotifications] = useState([
-    { id: 1, title: "CUET Application Open", type: "exam", urgent: true },
-    { id: 2, title: "PMSSS Scholarship Deadline", type: "scholarship", urgent: false },
-    { id: 3, title: "New College Added: GDC Baramulla", type: "info", urgent: false }
-  ]);
 
   const quickActions = [
     {
@@ -41,6 +38,14 @@ export function Dashboard({ quizResults }: DashboardProps) {
       link: "/quiz",
       color: "bg-blue-500",
       completed: !!quizResults
+    },
+    {
+      title: "Career Journey Map",
+      description: "Visualize your future career path",
+      icon: <Network className="w-6 h-6" />,
+      link: "/career-journey",
+      color: "bg-indigo-500",
+      completed: false
     },
     {
       title: "Find Colleges",
@@ -65,13 +70,15 @@ export function Dashboard({ quizResults }: DashboardProps) {
       link: "/resume",
       color: "bg-purple-500",
       completed: false
+    },
+    {
+      title: "Track Applications",
+      description: "Manage your college applications",
+      icon: <Calendar className="w-6 h-6" />,
+      link: "/applications",
+      color: "bg-pink-500",
+      completed: false
     }
-  ];
-
-  const upcomingDeadlines = [
-    { name: "CUET Application", date: "March 15, 2024", type: "Exam" },
-    { name: "PMSSS Scholarship", date: "March 20, 2024", type: "Scholarship" },
-    { name: "JEE Main Registration", date: "March 25, 2024", type: "Exam" }
   ];
 
   const getGreeting = () => {
@@ -93,260 +100,120 @@ export function Dashboard({ quizResults }: DashboardProps) {
     const completed = fields.filter(field => field).length;
     return Math.round((completed / fields.length) * 100);
   };
+  
+  const completionPercentage = profileCompletion();
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
+    <div className="p-4 md:p-6 space-y-6 bg-gray-50/50 min-h-screen">
       {/* Welcome Section */}
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl p-6"
+        className="flex items-center justify-between mb-6 md:mb-8"
       >
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold mb-2">
-              {getGreeting()}, {user?.user_metadata?.name || 'Student'}! 👋
-            </h1>
-            <p className="text-blue-100 mb-4">
-              Ready to explore your career journey today?
-            </p>
-            {quizResults && (
-              <div className="flex items-center space-x-2">
-                <Star className="w-5 h-5 text-yellow-300" />
-                <span className="text-blue-100">
-                  Quiz Score: {quizResults.totalScore || 'Completed'}
-                </span>
-              </div>
-            )}
-          </div>
-          <div className="hidden md:block">
-            <div className="w-24 h-24 bg-blue-500 rounded-full flex items-center justify-center">
-              <GraduationCap className="w-12 h-12 text-white" />
-            </div>
-          </div>
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-800">
+            {getGreeting()}, {user?.user_metadata?.name?.split(' ')[0] || 'Student'}! 👋
+          </h1>
+          <p className="text-gray-500 mt-1 text-sm md:text-base">
+            Let's conquer your career goals today.
+          </p>
         </div>
+        <Link to="/profile">
+          <div className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-xl md:text-2xl font-bold shadow-lg cursor-pointer transform hover:scale-110 transition-transform">
+            {user?.user_metadata?.name ? user.user_metadata.name.charAt(0).toUpperCase() : <UserIcon />}
+          </div>
+        </Link>
       </motion.div>
 
-      {/* Profile Completion */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
-      >
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between">
-              Profile Completion
-              <Badge variant={profileCompletion() === 100 ? "default" : "secondary"}>
-                {profileCompletion()}%
-              </Badge>
-            </CardTitle>
-            <CardDescription>
-              Complete your profile to get personalized recommendations
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              <Progress value={profileCompletion()} className="w-full" />
-              {profileCompletion() < 100 && (
-                <Link to="/profile">
-                  <Button variant="outline" size="sm">
-                    Complete Profile
-                  </Button>
-                </Link>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      </motion.div>
-
-      {/* Quick Actions */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.2 }}
-      >
-        <h2 className="text-xl font-semibold mb-4">Quick Actions</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {quickActions.map((action, index) => (
-            <motion.div
-              key={index}
-              whileHover={{ y: -2 }}
-              whileTap={{ scale: 0.98 }}
-            >
-              <Link to={action.link}>
-                <Card className="relative overflow-hidden hover:shadow-lg transition-shadow">
-                  <CardContent className="p-4">
-                    <div className="flex items-start justify-between mb-3">
-                      <div className={`p-3 rounded-lg ${action.color} text-white`}>
-                        {action.icon}
-                      </div>
-                      {action.completed && (
-                        <Badge variant="default" className="bg-green-500">
-                          ✓ Done
-                        </Badge>
-                      )}
-                    </div>
-                    <h3 className="font-semibold mb-1">{action.title}</h3>
-                    <p className="text-sm text-gray-600 mb-3">{action.description}</p>
-                    <div className="flex items-center text-blue-600 text-sm">
-                      <span>{action.completed ? 'View Results' : 'Get Started'}</span>
-                      <ChevronRight className="w-4 h-4 ml-1" />
-                    </div>
-                  </CardContent>
-                </Card>
-              </Link>
-            </motion.div>
-          ))}
-        </div>
-      </motion.div>
-
-      {/* Career Recommendations */}
-      {quizResults && (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
-        >
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <TrendingUp className="w-5 h-5 text-green-600" />
-                <span>Your Career Recommendations</span>
-              </CardTitle>
-              <CardDescription>
-                Based on your quiz results
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid md:grid-cols-3 gap-4">
-                {quizResults.topCareerPaths?.slice(0, 3).map((career: any, index: number) => (
-                  <div key={index} className="p-4 bg-gray-50 rounded-lg">
-                    <h4 className="font-semibold text-blue-600 mb-2">{career.title}</h4>
-                    <p className="text-sm text-gray-600 mb-2">{career.description}</p>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-green-600">Match: {career.match}%</span>
-                      <Link to="/quiz-results" className="text-blue-600 hover:underline">
-                        View Details
-                      </Link>
-                    </div>
-                  </div>
-                )) || (
-                  <div className="col-span-3 text-center py-4">
-                    <p className="text-gray-600">Take the career quiz to see recommendations</p>
-                  </div>
+      {/* Main Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        {/* Left column */}
+        <div className="lg:col-span-1 space-y-6">
+          {/* Profile Completion */}
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+            <Card className="overflow-hidden shadow-sm hover:shadow-md transition-shadow">
+              <CardHeader className="bg-gradient-to-br from-blue-50 to-indigo-50 p-4">
+                <CardTitle className="flex items-center justify-between text-md md:text-lg">
+                  <span>Profile Completion</span>
+                  <Badge className={`${completionPercentage === 100 ? 'bg-green-500' : 'bg-blue-500'} text-white`}>
+                    {completionPercentage}%
+                  </Badge>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-4 space-y-3">
+                <Progress value={completionPercentage} />
+                {completionPercentage < 100 && (
+                  <Link to="/profile">
+                    <Button variant="outline" size="sm" className="w-full">
+                      Complete Profile <ChevronRight className="w-4 h-4 ml-1" />
+                    </Button>
+                  </Link>
                 )}
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-      )}
+              </CardContent>
+            </Card>
+          </motion.div>
 
-      <div className="grid md:grid-cols-2 gap-6">
-        {/* Upcoming Deadlines */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
-        >
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <Calendar className="w-5 h-5 text-orange-600" />
-                <span>Upcoming Deadlines</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                {upcomingDeadlines.map((deadline, index) => (
-                  <div key={index} className="flex items-center justify-between p-3 bg-orange-50 rounded-lg">
-                    <div>
-                      <p className="font-medium">{deadline.name}</p>
-                      <p className="text-sm text-gray-600">{deadline.type}</p>
+          {/* Career Recommendations */}
+          {quizResults && (
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
+              <Card className="shadow-sm hover:shadow-md transition-shadow">
+                <CardHeader>
+                  <CardTitle className="flex items-center space-x-2 text-md md:text-lg">
+                    <TrendingUp className="w-5 h-5 text-green-600" />
+                    <span>Top Recommendations</span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {quizResults.topCareerPaths?.slice(0, 3).map((career: any, index: number) => (
+                    <div key={index} className="p-3 bg-gray-100/60 rounded-lg">
+                      <h4 className="font-semibold text-gray-700 text-sm">{career.title}</h4>
                     </div>
-                    <div className="text-right">
-                      <p className="text-sm font-medium text-orange-600">{deadline.date}</p>
-                    </div>
-                  </div>
-                ))}
-                <Link to="/notifications">
-                  <Button variant="outline" size="sm" className="w-full mt-3">
-                    View All Notifications
-                  </Button>
-                </Link>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
+                  )) || <p className="text-gray-500 text-sm">Take the quiz to get recommendations!</p>}
+                  <Link to="/quiz-results">
+                    <Button variant="secondary" size="sm" className="w-full mt-2">
+                      View All Recommendations
+                    </Button>
+                  </Link>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
+        </div>
 
-        {/* Recent Activity */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5 }}
-        >
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <BookOpen className="w-5 h-5 text-purple-600" />
-                <span>Study Resources</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                <div className="p-3 bg-purple-50 rounded-lg">
-                  <h4 className="font-medium mb-1">Exam Prep Corner</h4>
-                  <p className="text-sm text-gray-600 mb-2">Practice tests for JEE, NEET, CUET</p>
-                  <Button variant="outline" size="sm">Coming Soon</Button>
-                </div>
-                <div className="p-3 bg-blue-50 rounded-lg">
-                  <h4 className="font-medium mb-1">Career Guidance Videos</h4>
-                  <p className="text-sm text-gray-600 mb-2">Expert advice from industry professionals</p>
-                  <Button variant="outline" size="sm">Coming Soon</Button>
-                </div>
-                <div className="p-3 bg-green-50 rounded-lg">
-                  <h4 className="font-medium mb-1">Alumni Connect</h4>
-                  <p className="text-sm text-gray-600 mb-2">Chat with verified alumni</p>
-                  <Button variant="outline" size="sm">Coming Soon</Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
+        {/* Right column: Quick Actions */}
+        <div className="lg:col-span-2">
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
+            <h2 className="text-xl font-semibold mb-4 text-gray-700">Quick Actions</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              {quickActions.map((action, index) => (
+                <motion.div key={index} whileHover={{ y: -4, scale: 1.03 }} className="h-full">
+                  <Link to={action.link} className="block h-full">
+                    <Card className="relative overflow-hidden h-full transition-all duration-300 hover:shadow-xl group">
+                      <CardContent className="p-4 md:p-5 flex flex-col justify-between h-full">
+                        <div>
+                          <div className={`p-3 inline-block rounded-lg ${action.color} text-white shadow-md mb-3`}>
+                            {action.icon}
+                          </div>
+                           {action.completed && (
+                              <Badge variant="default" className="absolute top-3 right-3 bg-green-100 text-green-800 border-green-300">Done</Badge>
+                            )}
+                          <h3 className="font-semibold text-sm md:text-md mb-1 text-gray-800">{action.title}</h3>
+                        </div>
+                        <div className="flex items-center text-blue-600 text-sm mt-3 font-medium transition-transform group-hover:translate-x-1">
+                          <span>{action.completed ? 'View' : 'Start'}</span>
+                          <ChevronRight className="w-4 h-4 ml-1" />
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </Link>
+                </motion.div>
+              ))}
+            </div>
+          </motion.div>
+        </div>
       </div>
-
-      {/* Stats Summary */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.6 }}
-        className="grid grid-cols-2 md:grid-cols-4 gap-4"
-      >
-        <Card className="text-center">
-          <CardContent className="p-4">
-            <div className="text-2xl font-bold text-blue-600">142</div>
-            <div className="text-sm text-gray-600">J&K Colleges</div>
-          </CardContent>
-        </Card>
-        <Card className="text-center">
-          <CardContent className="p-4">
-            <div className="text-2xl font-bold text-green-600">25+</div>
-            <div className="text-sm text-gray-600">Scholarships</div>
-          </CardContent>
-        </Card>
-        <Card className="text-center">
-          <CardContent className="p-4">
-            <div className="text-2xl font-bold text-orange-600">50+</div>
-            <div className="text-sm text-gray-600">Career Paths</div>
-          </CardContent>
-        </Card>
-        <Card className="text-center">
-          <CardContent className="p-4">
-            <div className="text-2xl font-bold text-purple-600">24/7</div>
-            <div className="text-sm text-gray-600">AI Support</div>
-          </CardContent>
-        </Card>
-      </motion.div>
     </div>
   );
 }

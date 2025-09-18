@@ -5,7 +5,6 @@ import { AuthPage } from './components/AuthPage';
 import { CareerQuiz } from './features/CareerQuiz/CareerQuiz';
 import { CollegeLocator } from './features/CollegeLocator/CollegeLocator';
 import { ScholarshipChecker } from './features/ScholarshipChecker/ScholarshipChecker';
-import ProfileManagement from './features/ProfileManagement/ProfileManagement';
 import { SkillGapCourses } from './features/SkillGapCourses/SkillGapCourses';
 import { QuizResults } from './components/QuizResults';
 import Gamification from './features/Gamification/Gamification';
@@ -13,13 +12,15 @@ import { CollegeComparison } from './features/CollegeComparison/CollegeCompariso
 import { Navigation } from './components/Navigation';
 import { MobileNavigation } from './components/MobileNavigation';
 import { AICareerChatbot } from './components/AICareerChatbot';
-import { ResumeBuilder } from './components/ResumeBuilder';
+import ResumeBuilder from './components/ResumeBuilder';
+import ProfilePage from './components/ProfilePage';
 import { ApplicationTracker } from './components/ApplicationTracker';
 import { NotificationCenter } from './components/NotificationCenter';
 import { Dashboard } from './components/Dashboard';
 import OfflineIndicator from './components/OfflineIndicator';
 import { motion, AnimatePresence } from 'motion/react';
 import { AuthProvider, useAuth } from './hooks/useAuth';
+import { MfaProvider } from './contexts/MfaContext';
 import { useLocalStorage } from './hooks/useLocalStorage';
 
 function AppContent() {
@@ -111,7 +112,7 @@ function AppContent() {
               />
               <Route
                 path="/profile"
-                element={user ? <ProfileManagement /> : <Navigate to="/auth" />}
+                element={user ? <ProfilePage /> : <Navigate to="/auth" />}
               />
               {/* Catch-all route for unknown paths */}
               <Route 
@@ -135,13 +136,13 @@ function AppContent() {
 
           {user && isMobile && <MobileNavigation />}
           
-          {user && (
-            <AICareerChatbot />
+          {user && showChatbot && (
+            <AICareerChatbot onClose={() => setShowChatbot(false)} />
           )}
         </AnimatePresence>
 
         {/* Floating Chatbot Button */}
-        {user && (
+        {user && !showChatbot && (
           <motion.button
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
@@ -163,7 +164,9 @@ function AppContent() {
 function App() {
   return (
     <AuthProvider>
-      <AppContent />
+      <MfaProvider>
+        <AppContent />
+      </MfaProvider>
     </AuthProvider>
   );
 }

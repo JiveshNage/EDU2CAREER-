@@ -1,6 +1,9 @@
+
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { addAchievement } from '../../api/achievements';
+import { BookOpen, HelpCircle, TrendingUp, CheckCircle } from 'lucide-react';
+import { QuizResults } from './QuizResults'; // Import the new component
 
 interface CareerQuizProps {
   onComplete?: (results: any) => void;
@@ -24,17 +27,30 @@ interface Question {
   }[];
 }
 
-interface QuizResults {
+interface Aptitude {
+    R: number;
+    I: number;
+    A: number;
+    S: number;
+    E: number;
+    C: number;
+}
+  
+
+interface QuizResultsData {
   answers: string[];
   timestamp: string;
   recommendations: string[];
   detailed_recommendations?: any[];
-  aptitude: Record<string, number>;
+  aptitude: Aptitude;
   personality_profile?: Record<string, any>;
 }
 
 export function CareerQuiz({ onComplete }: CareerQuizProps) {
   const { user } = useAuth();
+  const [quizStarted, setQuizStarted] = useState(false);
+  const [quizCompleted, setQuizCompleted] = useState(false);
+  const [results, setResults] = useState<QuizResultsData | null>(null);
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState<string[]>([]);
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -77,7 +93,6 @@ export function CareerQuiz({ onComplete }: CareerQuizProps) {
     if (currentQuestion < questions.length - 1) {
       setCurrentQuestion(currentQuestion + 1);
     } else {
-      // Quiz completed, get recommendations from API
       setIsSubmitting(true);
       try {
         const response = await fetch('http://localhost:3001/api/career-recommendations', {
@@ -85,12 +100,12 @@ export function CareerQuiz({ onComplete }: CareerQuizProps) {
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ answers: newAnswers }),
+          body: JSON.stringify({ answers: newAnswers, userId: user?.id }),
         });
 
         if (response.ok) {
           const data = await response.json();
-          const results: QuizResults = {
+          const quizResults: QuizResultsData = {
             answers: newAnswers,
             timestamp: new Date().toISOString(),
             recommendations: data.recommendations,
@@ -98,12 +113,13 @@ export function CareerQuiz({ onComplete }: CareerQuizProps) {
             aptitude: data.aptitude,
             personality_profile: data.personality_profile
           };
-          
+          setResults(quizResults);
+          setQuizCompleted(true);
+
           if (onComplete) {
-            onComplete(results);
+            onComplete(quizResults);
           }
           
-          // Add achievement for completing quiz
           if (user) {
             await addAchievement(user.id, {
               id: 'complete-career-quiz',
@@ -118,19 +134,19 @@ export function CareerQuiz({ onComplete }: CareerQuizProps) {
         }
       } catch (error) {
         console.error('Error fetching career recommendations:', error);
-        // Fallback with basic results
-        const results: QuizResults = {
+        const fallbackResults: QuizResultsData = {
           answers: newAnswers,
           timestamp: new Date().toISOString(),
           recommendations: ["Software Engineer", "Data Scientist", "Teacher"],
           aptitude: { R: 10, I: 15, A: 5, S: 8, E: 12, C: 6 }
         };
+        setResults(fallbackResults);
+        setQuizCompleted(true);
         
         if (onComplete) {
-          onComplete(results);
+            onComplete(fallbackResults);
         }
-        
-        // Add achievement even on fallback
+
         if (user) {
           await addAchievement(user.id, {
             id: 'complete-career-quiz',
@@ -154,9 +170,18 @@ export function CareerQuiz({ onComplete }: CareerQuizProps) {
     }
   };
 
+  const handleRetake = () => {
+    setQuizStarted(false);
+    setQuizCompleted(false);
+    setResults(null);
+    setCurrentQuestion(0);
+    setAnswers([]);
+    setSelectedOption(null);
+  };
+
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
+        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
         <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8">
           <div className="text-center">
             <div className="animate-spin w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full mx-auto mb-4"></div>
@@ -170,7 +195,7 @@ export function CareerQuiz({ onComplete }: CareerQuizProps) {
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-red-50 to-pink-100 p-4">
+        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-red-50 to-pink-100 p-4">
         <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8">
           <div className="text-center">
             <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -191,6 +216,51 @@ export function CareerQuiz({ onComplete }: CareerQuizProps) {
       </div>
     );
   }
+  
+  if (quizCompleted && results) {
+    return <QuizResults results={results} onRetake={handleRetake} />;
+  }
+
+  if (!quizStarted) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-100 to-purple-100 p-4">
+        <div className="max-w-2xl w-full bg-white rounded-3xl shadow-2xl p-8 md:p-12 text-center">
+          <BookOpen className="w-16 h-16 text-blue-600 mx-auto mb-6" />
+          <h1 className="text-4xl md:text-5xl font-bold text-gray-800 mb-4">
+            Welcome to the Career Quiz!
+          </h1>
+          <p className="text-lg text-gray-600 mb-8">
+            Discover the perfect career for you based on your interests and personality. This quiz is based on the scientifically validated <strong>RIASEC model</strong>.
+          </p>
+          
+          <div className="grid md:grid-cols-3 gap-6 text-left mb-10">
+            <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
+              <HelpCircle className="w-8 h-8 text-green-500 mb-3" />
+              <h3 className="font-bold text-gray-700 mb-1">30 Questions</h3>
+              <p className="text-sm text-gray-600">Quick and insightful questions to understand you better.</p>
+            </div>
+            <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
+              <TrendingUp className="w-8 h-8 text-blue-500 mb-3" />
+              <h3 className="font-bold text-gray-700 mb-1">RIASEC Model</h3>
+              <p className="text-sm text-gray-600">We use this model to match you with realistic, investigative, artistic, social, enterprising, or conventional careers.</p>
+            </div>
+            <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
+              <CheckCircle className="w-8 h-8 text-purple-500 mb-3" />
+              <h3 className="font-bold text-gray-700 mb-1">Honest Answers</h3>
+              <p className="text-sm text-gray-600">There are no right or wrong answers. Just choose what you feel is right for you.</p>
+            </div>
+          </div>
+          
+          <button
+            onClick={() => setQuizStarted(true)}
+            className="w-full md:w-auto px-12 py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-full font-bold text-lg shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300"
+          >
+            Start the Quiz
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const progress = ((currentQuestion + 1) / questions.length) * 100;
   const categoryColors = {
@@ -204,7 +274,6 @@ export function CareerQuiz({ onComplete }: CareerQuizProps) {
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-4">
       <div className="max-w-4xl mx-auto">
-        {/* Header */}
         <div className="text-center mb-8">
           <h1 className="text-4xl md:text-5xl font-bold text-gray-800 mb-4">
             Career Assessment Quiz
@@ -214,9 +283,7 @@ export function CareerQuiz({ onComplete }: CareerQuizProps) {
           </p>
         </div>
 
-        {/* Quiz Card */}
         <div className="bg-white rounded-3xl shadow-2xl overflow-hidden">
-          {/* Progress Bar */}
           <div className="bg-gray-50 px-6 py-4">
             <div className="flex justify-between items-center mb-2">
               <span className="text-sm font-medium text-gray-600">Progress</span>
@@ -234,7 +301,6 @@ export function CareerQuiz({ onComplete }: CareerQuizProps) {
 
           {currentQuestion < questions.length ? (
             <div className="p-6 md:p-8">
-              {/* Question Header */}
               <div className="mb-8">
                 <span className={`inline-block px-4 py-2 text-sm font-medium rounded-full mb-4 ${
                   categoryColors[questions[currentQuestion].category as keyof typeof categoryColors] || 'bg-gray-100 text-gray-800'
@@ -246,7 +312,6 @@ export function CareerQuiz({ onComplete }: CareerQuizProps) {
                 </h2>
               </div>
 
-              {/* Options */}
               <div className="space-y-4 mb-8">
                 {questions[currentQuestion].options.map((option, index) => (
                   <button
@@ -285,7 +350,6 @@ export function CareerQuiz({ onComplete }: CareerQuizProps) {
                 ))}
               </div>
 
-              {/* Navigation Buttons */}
               <div className="flex justify-between items-center">
                 <button
                   onClick={handlePrevious}
@@ -321,7 +385,6 @@ export function CareerQuiz({ onComplete }: CareerQuizProps) {
                 </button>
               </div>
 
-              {/* Help Text */}
               <div className="mt-6 text-center">
                 <p className="text-sm text-gray-500">
                   Choose the option that best describes you. There are no right or wrong answers.
@@ -346,7 +409,6 @@ export function CareerQuiz({ onComplete }: CareerQuizProps) {
           )}
         </div>
 
-        {/* Footer */}
         <div className="text-center mt-8">
           <p className="text-sm text-gray-500">
             This assessment is based on the RIASEC model developed by John Holland

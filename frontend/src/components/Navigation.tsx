@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
   GraduationCap,
@@ -14,7 +14,8 @@ import {
   MessageCircle,
   Briefcase,
   BookOpen,
-  Trophy
+  Trophy,
+  ArrowLeft
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useLocalization } from '../hooks/useLocalization';
@@ -25,6 +26,7 @@ export function Navigation() {
   const { user, signOut } = useAuth();
   const { t } = useLocalization();
   const location = useLocation();
+  const navigate = useNavigate();
 
   const navigationItems = [
     { name: t('navigation.dashboard'), href: '/dashboard', icon: Home },
@@ -68,6 +70,18 @@ export function Navigation() {
             </div>
             <LanguageSwitcher />
           </div>
+        </div>
+
+        {/* Back Navigation */}
+        <div className="p-4 border-b border-gray-200">
+          <Button
+            variant="outline"
+            onClick={() => navigate(-1)}
+            className="w-full flex items-center justify-center space-x-2 text-gray-700 hover:text-gray-900"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>{t('navigation.back')}</span>
+          </Button>
         </div>
 
         {/* User Info */}

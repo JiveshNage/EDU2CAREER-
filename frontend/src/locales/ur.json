@@ -28,7 +28,8 @@
     "skillGapCourses": "ہنر کی کمی کے کورسز",
     "gamification": "کامیابیاں",
     "collegeComparison": "کالجز کا موازنہ",
-    "logout": "لاگ آؤٹ"
+    "logout": "لاگ آؤٹ",
+    "back": "واپس"
   },
   "auth": {
     "signIn": "سائن ان",
